@@ -27,19 +27,25 @@
 	);
 </script>
 
-{#if uid}
-	<div class="user-menu-root">
+<div class="user-menu-root">
+	{#if uid}
 		<button type="button" class="user-trigger" onclick={() => goto(profileHref)}>
 			<UserAvatar name={avatarName} imageUrl={avatarUrl} size={32} />
 			<span class="username">{displayName}</span>
 		</button>
-	</div>
-{/if}
+	{:else}
+		<button type="button" class="login-btn" onclick={() => goto('/user/auth/login')}>
+			로그인
+		</button>
+	{/if}
+</div>
 
 <style>
 	.user-menu-root {
 		display: flex;
 		align-items: center;
+		justify-content: flex-end;
+		flex-shrink: 0;
 		min-width: 0;
 	}
 
@@ -65,6 +71,26 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		color: var(--text-primary);
+	}
+
+	.login-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 2.25rem;
+		padding: 0 0.875rem;
+		border: 1px solid var(--border-color);
+		border-radius: 9999px;
+		background: transparent;
+		color: var(--text-primary);
+		font-size: 0.875rem;
+		font-weight: 700;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.login-btn:hover {
+		background: var(--bg-tertiary);
 	}
 
 	@media (max-width: 600px) {

@@ -176,7 +176,18 @@
 				>
 					<div class="novel-scene__body">
 						{#each node.content ?? [] as child, j (`${i}-${j}`)}
-							{#if child.type === 'heading' && child.attrs?.level === 3}
+							{#if child.type === 'image'}
+								{@const imageLayout = imageReaderLayout(child.attrs)}
+								{#if imageLayout.wrapper}
+									<div class="novel-image-block" style={imageLayout.wrapper}>
+										<div class="novel-image-block__container" style={imageLayout.container}>
+											<img src={child.attrs?.src} alt="" style={imageLayout.img} />
+										</div>
+									</div>
+								{:else}
+									<img src={child.attrs?.src} alt="" style={imageLayout.img} />
+								{/if}
+							{:else if child.type === 'heading' && child.attrs?.level === 3}
 								<h3 style={blockAlignStyle(child.attrs)}>
 									{#each child.content ?? [] as inline, k (`h3-${j}-${k}`)}
 										<span style={markStyle(inline.marks)}>{textFrom(inline)}</span>
@@ -188,17 +199,6 @@
 										<span style={markStyle(inline.marks)}>{textFrom(inline)}</span>
 									{/each}
 								</h2>
-							{:else if child.type === 'image'}
-								{@const imageLayout = imageReaderLayout(child.attrs)}
-								{#if imageLayout.wrapper}
-									<div class="novel-image-block" style={imageLayout.wrapper}>
-										<div class="novel-image-block__container" style={imageLayout.container}>
-											<img src={child.attrs?.src} alt="" style={imageLayout.img} />
-										</div>
-									</div>
-								{:else}
-									<img src={child.attrs?.src} alt="" style={imageLayout.img} />
-								{/if}
 							{:else if child.type === 'audio'}
 								<audio
 									src={child.attrs?.src}

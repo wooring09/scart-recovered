@@ -2,7 +2,8 @@
 	import InfiniteScroll from '$lib/components/InfiniteScroll.svelte';
 	import { newToast } from '$lib/stores/toast';
 	import { DEFAULT_MEDIA_IMAGES, isDefaultImageId, resolveImageSrc } from '$lib/editor/default-images';
-	import { setAudioDragData, setImageDragData } from '$lib/editor/drag';
+	import { setAudioDragData, setImageDragData, clearSidebarDragState } from '$lib/editor/drag';
+	import { uploadAudioFile, uploadImageFile } from '$lib/editor/media-upload';
 	import { displayAudioName } from '$lib/editor/audio-utils';
 	import type { AudioDTO } from '$lib/server/model/audio';
 	import type { ImageDTO } from '$lib/server/model/image';
@@ -65,17 +66,45 @@
 		return merged;
 	}
 
-	const panels: { id: PanelId; icon: string; label: string }[] = [
+	const panels = $derived.by((): { id: PanelId; icon: string; label: string }[] => [
 		{ id: 'settings', icon: 'settings', label: '설정' },
 		{ id: 'media', icon: 'perm_media', label: '미디어' },
 		{ id: 'scene', icon: 'wallpaper', label: '배경' },
 		{ id: 'text', icon: 'text_fields', label: '텍스트' },
 		{ id: 'theme', icon: 'palette', label: '테마' }
-	];
+	]);
 
 	onMount(() => {
 		void loadMore();
 		void loadMoreAudios();
+
+		const onMediaUploaded = (event: Event) => {
+			const detail = (event as CustomEvent<{ type: string; payload: unknown }>).detail;
+			if (detail?.type === 'image') {
+				const payload = detail.payload as ImageDTO & { imageId: string; contentType: string };
+				images = mergeImages(images, [
+					{
+						imageId: payload.imageId,
+						ownerUsername: payload.ownerUsername ?? '',
+						contentType: payload.contentType,
+						storagePath: payload.storagePath ?? '',
+						createdAt: payload.createdAt ?? new Date()
+					}
+				]);
+			} else if (detail?.type === 'audio') {
+				const payload = detail.payload as AudioDTO;
+				audios = mergeAudios(audios, [payload]);
+			}
+		};
+
+		window.addEventListener('scart-media-uploaded', onMediaUploaded);
+		window.addEventListener('dragend', clearSidebarDragState);
+
+		return () => {
+			window.removeEventListener('scart-media-uploaded', onMediaUploaded);
+			window.removeEventListener('dragend', clearSidebarDragState);
+			clearSidebarDragState();
+		};
 	});
 
 	function selectPanel(id: PanelId) {
@@ -133,11 +162,8 @@
 		const input = e.target as HTMLInputElement;
 		const file = input.files?.[0];
 		if (!file) return;
-		const fd = new FormData();
-		fd.append('file', file);
-		const res = await fetch('/api/image', { method: 'POST', body: fd });
-		if (res.ok) {
-			const created = await res.json();
+		const created = await uploadImageFile(file);
+		if (created) {
 			images = [
 				{
 					imageId: created.imageId,
@@ -159,11 +185,8 @@
 		const input = e.target as HTMLInputElement;
 		const file = input.files?.[0];
 		if (!file) return;
-		const fd = new FormData();
-		fd.append('file', file);
-		const res = await fetch('/api/audio', { method: 'POST', body: fd });
-		if (res.ok) {
-			const created = (await res.json()) as AudioDTO;
+		const created = await uploadAudioFile(file);
+		if (created) {
 			audios = [created, ...audios.filter((item) => item.audioId !== created.audioId)];
 			activePanel = 'media';
 			if (collapsed) collapsed = false;
@@ -285,7 +308,9 @@
 							<input type="file" accept="audio/*" hidden onchange={uploadAudio} />
 						</label>
 					</div>
-					<p class="sidebar__hint">이미지·음악을 본문으로 드래그하거나 더블클릭으로 삽입하세요. 이미지는 페이지 배경으로, 음악은 구간 배경음악으로 드래그할 수 있습니다.</p>
+					<p class="sidebar__hint">
+						이미지·음악을 본문으로 드래그하거나 더블클릭으로 삽입하세요. 이미지는 페이지 배경으로, 음악은 구간 배경음악으로 드래그할 수 있습니다.
+					</p>
 				</div>
 				<div class="sidebar__media" bind:this={scrollEl}>
 					<div class="sidebar__section-label sidebar__section-label--inline">이미지</div>
@@ -301,9 +326,11 @@
 										imageId: img.imageId,
 										src: resolveImageSrc(img.imageId) ?? `/api/image/${img.imageId}`
 									})}
+								ondragend={clearSidebarDragState}
+								onmousedown={(e) => e.stopPropagation()}
 								ondblclick={() => insertImage(img.imageId)}
 							>
-								<img src="/api/image/{img.imageId}" alt="" />
+								<img src="/api/image/{img.imageId}" alt="" draggable="false" />
 								<button type="button" class="del" aria-label="삭제" onclick={() => deleteImage(img.imageId)}>×</button>
 							</div>
 						{/each}
@@ -314,9 +341,11 @@
 								tabindex="0"
 								draggable="true"
 								ondragstart={(e) => setImageDragData(e, { imageId: img.imageId, src: img.src })}
+								ondragend={clearSidebarDragState}
+								onmousedown={(e) => e.stopPropagation()}
 								ondblclick={() => insertImage(img.imageId)}
 							>
-								<img src={img.src} alt="" />
+								<img src={img.src} alt="" draggable="false" />
 							</div>
 						{/each}
 					</div>
@@ -339,6 +368,11 @@
 											src: audio.src,
 											name: audio.name
 										})}
+									ondragend={clearSidebarDragState}
+									onmousedown={(e) => {
+										if ((e.target as HTMLElement).closest('input, button')) return;
+										e.stopPropagation();
+									}}
 									ondblclick={() => insertAudio(audio)}
 								>
 									<span class="material-symbols-outlined audio-tile__icon" aria-hidden="true"
@@ -370,18 +404,20 @@
 					<InfiniteScroll hasMore={audioHasMore} onLoadMore={loadMoreAudios} root={scrollEl ?? null} />
 				</div>
 			</div>
-			<div class="sidebar__panel" class:sidebar__panel--hidden={activePanel !== 'scene'}>
-				<SceneSettingsPanel
-					{editor}
-					{images}
-					{hasMore}
-					onLoadMore={loadMore}
-					{audios}
-					audioHasMore={audioHasMore}
-					onLoadMoreAudios={loadMoreAudios}
-					embedded
-				/>
-			</div>
+			{#if activePanel === 'scene'}
+				<div class="sidebar__panel">
+					<SceneSettingsPanel
+						{editor}
+						{images}
+						{hasMore}
+						onLoadMore={loadMore}
+						{audios}
+						audioHasMore={audioHasMore}
+						onLoadMoreAudios={loadMoreAudios}
+						embedded
+					/>
+				</div>
+			{/if}
 			<div class="sidebar__panel" class:sidebar__panel--hidden={activePanel !== 'text'}>
 				<TextSettingsPanel {editor} embedded />
 			</div>
@@ -408,6 +444,23 @@
 		min-width: 0;
 		overflow: hidden;
 		transition: width 180ms ease, padding 180ms ease;
+	}
+
+	@media (max-width: 900px) {
+		.sidebar {
+			width: 100%;
+			height: auto;
+			max-height: min(40vh, 280px);
+			flex: 0 0 auto;
+			align-self: auto;
+			border-right: none;
+			border-bottom: 1px solid var(--border-color);
+		}
+
+		.sidebar--collapsed {
+			width: 100%;
+			max-height: none;
+		}
 	}
 
 	.sidebar--collapsed {
@@ -667,6 +720,14 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
+		pointer-events: none;
+		user-select: none;
+		-webkit-user-drag: none;
+	}
+
+	.tile:active,
+	.audio-tile:active {
+		cursor: grabbing;
 	}
 
 	.sidebar__section-label--inline {

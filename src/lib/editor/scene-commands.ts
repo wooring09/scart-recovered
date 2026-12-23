@@ -50,7 +50,8 @@ function copySceneAttrs(attrs: Record<string, unknown>): SceneAttrs {
 		themeId: (attrs.themeId as string | null) ?? null,
 		pageBg: (attrs.pageBg as SceneAttrs['pageBg']) ?? { ...DEFAULT_PAGE_BG },
 		bodyBg: (attrs.bodyBg as SceneAttrs['bodyBg']) ?? { ...DEFAULT_BODY_BG },
-		sceneBgm: (attrs.sceneBgm as SceneAttrs['sceneBgm']) ?? { ...DEFAULT_SCENE_BGM }
+		sceneBgm: (attrs.sceneBgm as SceneAttrs['sceneBgm']) ?? { ...DEFAULT_SCENE_BGM },
+		sceneLayout: (attrs.sceneLayout as SceneAttrs['sceneLayout']) ?? null
 	};
 }
 
@@ -65,17 +66,21 @@ function setCursorAt(tr: Transaction, pos: number) {
 }
 
 export function splitSceneAtSelection(state: EditorState, tr: Transaction): boolean {
-	const { $from } = state.selection;
-	const sceneDepth = findSceneDepth($from);
+	return splitSceneAtPos(state, tr, state.selection.$from.pos);
+}
+
+/** Split the scene that contains `pos` at that document position. */
+export function splitSceneAtPos(state: EditorState, tr: Transaction, pos: number): boolean {
+	const $pos = state.doc.resolve(pos);
+	const sceneDepth = findSceneDepth($pos);
 	if (sceneDepth < 0) return false;
 
-	const scene = $from.node(sceneDepth);
+	const scene = $pos.node(sceneDepth);
 	const sceneType = scene.type;
-	const sceneIndex = $from.index(sceneDepth - 1);
+	const sceneIndex = $pos.index(sceneDepth - 1);
 	const scenePos = scenePosBefore(state.doc, sceneIndex);
 	const sceneStart = scenePos + 1;
 	const sceneEnd = scenePos + scene.nodeSize - 1;
-	const pos = $from.pos;
 	const attrs = copySceneAttrs(scene.attrs);
 	const paragraph = state.schema.nodes.paragraph;
 

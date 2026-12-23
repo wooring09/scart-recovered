@@ -1,9 +1,9 @@
 import { goto } from '$app/navigation';
 import { newToast } from '$lib/stores/toast';
 
-const DEFAULT_TITLE = '새 소설';
+export async function createNovelAndEdit(options?: { title?: string }): Promise<boolean> {
+	const title = options?.title?.trim() || '새 소설';
 
-export async function createNovelAndEdit(title = DEFAULT_TITLE): Promise<boolean> {
 	try {
 		const res = await fetch('/api/novel', {
 			method: 'POST',
@@ -12,12 +12,21 @@ export async function createNovelAndEdit(title = DEFAULT_TITLE): Promise<boolean
 		});
 
 		if (res.status === 401) {
+			const body = (await res.json().catch(() => null)) as { message?: string } | null;
+			if (body?.message === 'Profile not set up') {
+				newToast('warning', '프로필을 먼저 설정해주세요.');
+				await goto('/user/auth/complete-profile');
+				return false;
+			}
 			newToast('warning', '로그인 후 이용해주세요.');
 			await goto('/user/auth/login');
 			return false;
 		}
 
-		if (!res.ok) throw new Error('failed');
+		if (!res.ok) {
+			const body = (await res.json().catch(() => null)) as { message?: string } | null;
+			throw new Error(body?.message || 'failed');
+		}
 
 		const novel = await res.json();
 		await goto(`/novel/${novel.novelId}/edit`);

@@ -35,7 +35,11 @@ export class NovelService {
 		return coverCards;
 	}
 
-	static async createNovel(title: string, coverImage: string | undefined, username: string): Promise<NovelDTO> {
+	static async createNovel(
+		title: string,
+		coverImage: string | undefined,
+		username: string
+	): Promise<NovelDTO> {
 		const db = getDb();
 		const now = Timestamp.now();
 		const doc: Omit<NovelDoc, 'createdAt' | 'updatedAt'> & { createdAt: Timestamp; updatedAt: Timestamp } = {
@@ -43,7 +47,7 @@ export class NovelService {
 			authorName: username,
 			accessedUsernames: [],
 			title,
-			contentJson: createDefaultDocument(),
+			contentJson: createDefaultDocument(title),
 			viewership: 0,
 			visibility: 'public',
 			coverImage: coverImage ?? randomCoverImage(),

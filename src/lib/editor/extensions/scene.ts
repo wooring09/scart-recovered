@@ -3,6 +3,7 @@ import {
 	getSceneIndex,
 	isAtSceneStart,
 	mergeSceneWithPrevious,
+	splitSceneAtPos,
 	splitSceneAtSelection
 } from '../scene-commands';
 import { parsePageBgFromElement, PAGE_BG_CHANGE_EVENT, serializePageBg } from '../scene-scroll-bg';
@@ -28,6 +29,7 @@ declare module '@tiptap/core' {
 		scene: {
 			setSceneAttrs: (attrs: Partial<SceneAttrs> & { sceneLayout?: DocumentSceneLayout | null }) => ReturnType;
 			splitScene: () => ReturnType;
+			splitSceneAt: (pos: number) => ReturnType;
 			mergeSceneWithPrevious: () => ReturnType;
 		};
 	}
@@ -271,6 +273,13 @@ export const Scene = Node.create({
 					if (dispatch) dispatch(tr.scrollIntoView());
 					return true;
 				},
+			splitSceneAt:
+				(pos: number) =>
+				({ state, tr, dispatch }) => {
+					if (!splitSceneAtPos(state, tr, pos)) return false;
+					if (dispatch) dispatch(tr.scrollIntoView());
+					return true;
+				},
 			mergeSceneWithPrevious:
 				() =>
 				({ state, tr, dispatch }) => {
@@ -283,7 +292,9 @@ export const Scene = Node.create({
 
 	addKeyboardShortcuts() {
 		return {
-			'Shift-Enter': () => this.editor.commands.splitScene(),
+			'Shift-Enter': () => {
+				return this.editor.commands.splitScene();
+			},
 			Backspace: () => {
 				const { state } = this.editor;
 				const { empty, $from } = state.selection;

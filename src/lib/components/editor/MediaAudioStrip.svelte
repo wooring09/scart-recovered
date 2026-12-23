@@ -1,7 +1,7 @@
 <script lang="ts">
 	import InfiniteScroll from '$lib/components/InfiniteScroll.svelte';
 	import { displayAudioName } from '$lib/editor/audio-utils';
-	import { setAudioDragData } from '$lib/editor/drag';
+	import { setAudioDragData, clearSidebarDragState } from '$lib/editor/drag';
 	import type { AudioDTO } from '$lib/server/model/audio';
 
 	let {
@@ -29,10 +29,11 @@
 	{:else}
 		<div class="audio-strip__scroll" bind:this={scrollEl}>
 			{#each audios as audio (audio.audioId)}
-				<button
-					type="button"
+				<div
 					class="audio-strip__item"
 					class:audio-strip__item--selected={selectedAudioId === audio.audioId}
+					role="button"
+					tabindex="0"
 					title={displayAudioName(audio.name)}
 					draggable="true"
 					ondragstart={(e) =>
@@ -41,11 +42,18 @@
 							src: audio.src,
 							name: audio.name
 						})}
+					ondragend={clearSidebarDragState}
+					onkeydown={(e) => {
+						if (e.key === 'Enter' || e.key === ' ') {
+							e.preventDefault();
+							onSelect(audio);
+						}
+					}}
 					onclick={() => onSelect(audio)}
 				>
 					<span class="material-symbols-outlined audio-strip__icon" aria-hidden="true">music_note</span>
 					<span class="audio-strip__label">{displayAudioName(audio.name)}</span>
-				</button>
+				</div>
 			{/each}
 			<InfiniteScroll {hasMore} {onLoadMore} root={scrollEl ?? null} />
 		</div>
@@ -106,6 +114,10 @@
 
 	.audio-strip__item:hover {
 		background: rgba(150, 89, 255, 0.06);
+	}
+
+	.audio-strip__item:active {
+		cursor: grabbing;
 	}
 
 	.audio-strip__item--selected {

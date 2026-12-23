@@ -3,7 +3,7 @@
 	import { newToast } from '$lib/stores/toast';
 	import { onMount } from 'svelte';
 	import { getActiveSceneAttrs } from '$lib/editor/active-scene';
-	import { readImageDragData, setThemeDragData } from '$lib/editor/drag';
+	import { readImageDragData, setThemeDragData, clearSidebarDragState } from '$lib/editor/drag';
 	import { openColorPicker } from '$lib/editor/color-input';
 	import { resolveImageSrc } from '$lib/editor/default-images';
 	import {
@@ -524,6 +524,7 @@
 					title={theme.name}
 					draggable={editingId ? 'false' : 'true'}
 					ondragstart={(e) => setThemeDragData(e, { themeId: theme.themeId, name: theme.name })}
+					ondragend={clearSidebarDragState}
 					ondblclick={() => applyTheme(theme)}
 					onclick={() => applyTheme(theme)}
 					onkeydown={(e) => {

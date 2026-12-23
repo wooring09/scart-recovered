@@ -1,3 +1,5 @@
+import { isHttpError } from '@sveltejs/kit';
+
 export class AppError extends Error {
 	constructor(
 		public status: number,
@@ -12,6 +14,16 @@ export class AppError extends Error {
 export function toErrorResponse(err: unknown): Response {
 	if (err instanceof AppError) {
 		return new Response(JSON.stringify({ message: err.message, detail: err.detail }), {
+			status: err.status,
+			headers: { 'Content-Type': 'application/json' }
+		});
+	}
+	if (isHttpError(err)) {
+		const message =
+			typeof err.body === 'object' && err.body !== null && 'message' in err.body
+				? String((err.body as { message: unknown }).message)
+				: 'Request failed';
+		return new Response(JSON.stringify({ message }), {
 			status: err.status,
 			headers: { 'Content-Type': 'application/json' }
 		});

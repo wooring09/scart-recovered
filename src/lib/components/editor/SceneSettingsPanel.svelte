@@ -1,6 +1,11 @@
 <script lang="ts">
 	import type { Editor } from '@tiptap/core';
-	import { getActiveSceneAttrs } from '$lib/editor/active-scene';
+	import {
+		applySceneAttrsByIndex,
+		getActiveSceneIndex,
+		getSceneAttrsByIndex,
+		getSceneCount
+	} from '$lib/editor/active-scene';
 	import { displayAudioName } from '$lib/editor/audio-utils';
 	import { readAudioDragData, readImageDragData } from '$lib/editor/drag';
 	import { sceneBgmFromDrag } from '$lib/editor/scene-bgm';
@@ -10,7 +15,7 @@
 		type PageBackground,
 		type SceneBgm
 	} from '$lib/editor/types';
-	import { openColorPicker, preserveScrollWhile } from '$lib/editor/color-input';
+	import { preserveScrollWhile, colorInputHandlers } from '$lib/editor/color-input';
 	import { resolveImageSrc } from '$lib/editor/default-images';
 	import type { ImageDTO } from '$lib/server/model/image';
 	import type { AudioDTO } from '$lib/server/model/audio';
@@ -38,44 +43,73 @@
 	} = $props();
 
 	let tick = $state(0);
+	/** Last scene targeted in the sidebar; survives color-picker blur. */
+	let pinnedSceneIndex = $state(0);
 	let dropActive = $state(false);
 	let bgmDropActive = $state(false);
 
 	$effect(() => {
-		if (!editor) return;
-		const bump = () => {
+		const ed = editor;
+		if (!ed) return;
+
+		const onSelection = () => {
+			const active = getActiveSceneIndex(ed);
+			if (active != null) pinnedSceneIndex = active;
 			tick += 1;
 		};
-		editor.on('selectionUpdate', bump);
-		editor.on('transaction', bump);
+		const onTransaction = () => {
+			const count = getSceneCount(ed);
+			if (count > 0 && pinnedSceneIndex >= count) pinnedSceneIndex = count - 1;
+			tick += 1;
+		};
+
+		ed.on('selectionUpdate', onSelection);
+		ed.on('transaction', onTransaction);
+		// Intentionally no sync call here — writing state during $effect caused
+		// effect_update_depth_exceeded and froze the editor UI.
+
 		return () => {
-			editor.off('selectionUpdate', bump);
-			editor.off('transaction', bump);
+			ed.off('selectionUpdate', onSelection);
+			ed.off('transaction', onTransaction);
 		};
 	});
 
 	const attrs = $derived.by(() => {
 		void tick;
-		return getActiveSceneAttrs(editor);
+		const count = getSceneCount(editor);
+		if (count === 0) return null;
+		const index = Math.min(pinnedSceneIndex, count - 1);
+		return getSceneAttrsByIndex(editor, index);
+	});
+
+	const pinnedLabel = $derived.by(() => {
+		void tick;
+		const count = getSceneCount(editor);
+		if (count === 0) return null;
+		return Math.min(pinnedSceneIndex, count - 1) + 1;
 	});
 
 	function setSceneAttrs(
-		patch: Partial<{ pageBg: PageBackground; bodyBg: BodyBackground; sceneBgm: SceneBgm }>
+		patch: Partial<{ pageBg: PageBackground; bodyBg: BodyBackground; sceneBgm: SceneBgm }>,
+		skipHistory = false
 	) {
 		if (!editor || !attrs) return;
+		const count = getSceneCount(editor);
+		if (count === 0) return;
+		const index = Math.min(pinnedSceneIndex, count - 1);
 		preserveScrollWhile(() => {
-			editor!.chain().setSceneAttrs(patch).run();
+			applySceneAttrsByIndex(editor!, index, patch, skipHistory);
 		});
 	}
 
-	function updatePage(patch: Partial<PageBackground>) {
+	function updatePage(patch: Partial<PageBackground>, skipHistory = false) {
 		if (!editor || !attrs) return;
-		setSceneAttrs({ pageBg: { ...attrs.pageBg, ...patch } });
+		setSceneAttrs({ pageBg: { ...attrs.pageBg, ...patch } }, skipHistory);
 	}
 
-	function updateBody(patch: Partial<BodyBackground>) {
+	function updateBody(patch: Partial<BodyBackground>, skipHistory = false) {
 		if (!editor || !attrs) return;
-		setSceneAttrs({ bodyBg: { ...attrs.bodyBg, ...patch } });
+		setSceneAttrs({ bodyBg: { ...attrs.bodyBg, ...patch } }, skipHistory);
 	}
 
 	function selectPageImage(imageId: string) {
@@ -131,6 +165,9 @@
 	{#if !attrs}
 		<p class="hint">에디터 안에서 구간을 선택하세요.</p>
 	{:else}
+		{#if pinnedLabel != null}
+			<p class="scene-pin">편집 중: 구간 {pinnedLabel}</p>
+		{/if}
 		<div class="field">
 			<span>페이지 배경</span>
 			<div class="row">
@@ -155,8 +192,7 @@
 				<input
 					type="color"
 					value={attrs.pageBg.color ?? '#f8f6f2'}
-					onmousedown={openColorPicker}
-					oninput={(e) => updatePage({ color: e.currentTarget.value })}
+					{...colorInputHandlers((value, skipHistory) => updatePage({ color: value }, skipHistory))}
 				/>
 			{:else}
 				<div
@@ -197,8 +233,7 @@
 			<input
 				type="color"
 				value={attrs.bodyBg.color ?? '#ffffff'}
-				onmousedown={openColorPicker}
-				oninput={(e) => updateBody({ color: e.currentTarget.value })}
+				{...colorInputHandlers((value, skipHistory) => updateBody({ color: value }, skipHistory))}
 			/>
 			<label>
 				투명도 {Math.round((attrs.bodyBg.opacity ?? 1) * 100)}%
@@ -288,6 +323,13 @@
 	h3 {
 		margin: 0 0 0.75rem;
 		font-size: 0.85rem;
+	}
+
+	.scene-pin {
+		margin: 0 0 0.65rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--symbol-color);
 	}
 
 	.hint,

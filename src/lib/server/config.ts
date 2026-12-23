@@ -7,7 +7,12 @@ export function getServiceAccount() {
 }
 
 export function getProjectId(): string {
-	return getServiceAccount().project_id;
+	if (env.FIREBASE_SERVICE_ACCOUNT) {
+		return getServiceAccount().project_id;
+	}
+	const projectId = env.GOOGLE_CLOUD_PROJECT ?? env.GCLOUD_PROJECT;
+	if (projectId) return projectId;
+	throw new Error('Set FIREBASE_SERVICE_ACCOUNT or GOOGLE_CLOUD_PROJECT');
 }
 
 export function getStorageBucket(): string {

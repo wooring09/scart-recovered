@@ -73,7 +73,22 @@ export function captureSceneThemeSnapshot(
 
 	if (resolvedScenePos != null) {
 		sceneNode = state.doc.nodeAt(resolvedScenePos);
-		if (sceneNode?.type.name !== 'scene') sceneNode = null;
+		if (sceneNode?.type.name !== 'scene') {
+			sceneNode = null;
+			try {
+				const safe = Math.min(Math.max(resolvedScenePos + 1, 1), state.doc.content.size);
+				const $pos = state.doc.resolve(safe);
+				for (let depth = $pos.depth; depth > 0; depth -= 1) {
+					if ($pos.node(depth).type.name === 'scene') {
+						sceneNode = $pos.node(depth);
+						resolvedScenePos = $pos.before(depth);
+						break;
+					}
+				}
+			} catch {
+				sceneNode = null;
+			}
+		}
 	}
 
 	if (!sceneNode) {

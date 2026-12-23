@@ -106,7 +106,9 @@
 				</div>
 			</form>
 
-			<UserMenu {user} {uid} {authAccount} />
+			<div class="nav-end">
+				<UserMenu {user} {uid} {authAccount} />
+			</div>
 		</div>
 	</header>
 
@@ -188,9 +190,9 @@
 	}
 
 	.nav-inner {
-		display: flex;
+		display: grid;
+		grid-template-columns: 1fr minmax(0, 32rem) 1fr;
 		align-items: center;
-		justify-content: space-between;
 		height: 3.5rem;
 		padding: 0 1.5rem;
 		gap: 1rem;
@@ -200,6 +202,14 @@
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
+		justify-self: start;
+		min-width: 0;
+	}
+
+	.nav-end {
+		display: flex;
+		align-items: center;
+		justify-self: end;
 		min-width: 0;
 	}
 
@@ -263,8 +273,9 @@
 	}
 
 	.search-form {
-		flex: 1;
-		max-width: 32rem;
+		width: 100%;
+		min-width: 0;
+		justify-self: stretch;
 	}
 
 	.search-wrap {

@@ -6,7 +6,7 @@
 	import { newToast } from '$lib/stores/toast';
 	import { createNovelExtensions } from '$lib/editor/extensions';
 	import { ensureDocumentMeta, extractNovelMeta } from '$lib/editor/meta-content';
-	import { readImageDragData, handleEditorImageDrop } from '$lib/editor/drag';
+	import { handleEditorImageDrop, handleEditorPasteMedia } from '$lib/editor/drag';
 	import { AUDIO_DRAG_MIME, IMAGE_DRAG_MIME, THEME_DRAG_MIME } from '$lib/editor/types';
 	import { captureSceneThemeSnapshot } from '$lib/editor/theme-snapshot';
 	import { applyThemeVars } from '$lib/editor/scene-styles';
@@ -15,7 +15,7 @@
 		normalizeDocumentSceneLayout
 	} from '$lib/editor/document-scene-layout';
 	import { applyImageLayoutNormalization } from '$lib/editor/image-layout-normalize';
-import { isEditorComposing } from '$lib/editor/ime-composition-fix';
+	import { isEditorComposing } from '$lib/editor/ime-composition-fix';
 	import type { ThemeStyles } from '$lib/editor/types';
 	import type { NovelDTO, Visibility } from '$lib/server/model/novel';
 	import type { EditorThemeDTO } from '$lib/server/model/theme';
@@ -113,6 +113,8 @@ import { isEditorComposing } from '$lib/editor/ime-composition-fix';
 
 	onMount(() => {
 		if (!editorEl) return;
+		let activeEditor: Editor | null = null;
+
 		const instance = new Editor({
 			element: editorEl,
 			extensions: createNovelExtensions(),
@@ -120,34 +122,42 @@ import { isEditorComposing } from '$lib/editor/ime-composition-fix';
 			editorProps: {
 				attributes: { class: 'tiptap', lang: 'ko' },
 				handleDrop(view, event, _slice, moved): boolean {
-					const handled = handleEditorImageDrop(instance, view, event as DragEvent, moved, (themeId) =>
+					if (!activeEditor) return false;
+					const handled = handleEditorImageDrop(activeEditor, view, event as DragEvent, moved, (themeId) =>
 						themes.find((theme) => theme.themeId === themeId)
 					);
-					if (handled) scheduleImageNormalize(instance);
+					if (handled) scheduleImageNormalize(activeEditor);
 					return handled;
 				},
 				handleDOMEvents: {
 					compositionend() {
-						scheduleDomSync(instance);
-						scheduleImageNormalize(instance);
+						if (!activeEditor) return false;
+						scheduleDomSync(activeEditor);
+						scheduleImageNormalize(activeEditor);
 						return false;
 					},
 					blur() {
-						scheduleImageNormalize(instance);
+						if (!activeEditor) return false;
+						scheduleImageNormalize(activeEditor);
 						return false;
+					},
+					paste(view, event): boolean {
+						if (!activeEditor) return false;
+						return handleEditorPasteMedia(activeEditor, view, event);
 					}
 				}
 			},
-			onUpdate({ editor: activeEditor }) {
+			onUpdate({ editor: updatedEditor }) {
 				markUnsaved();
-				scheduleDomSync(activeEditor);
+				scheduleDomSync(updatedEditor);
 			},
-			onCreate({ editor }) {
-				syncThemes(editor);
-				syncSceneLayout(editor);
-				applyImageLayoutNormalization(editor);
+			onCreate({ editor: createdEditor }) {
+				syncThemes(createdEditor);
+				syncSceneLayout(createdEditor);
+				applyImageLayoutNormalization(createdEditor);
 			}
 		});
+		activeEditor = instance;
 		editor = instance;
 
 		const loadThemes = () =>
@@ -236,6 +246,7 @@ import { isEditorComposing } from '$lib/editor/ime-composition-fix';
 	class:is-drop-target={dropActive}
 	ondragover={(e) => {
 		if (
+			e.dataTransfer?.types.includes('Files') ||
 			e.dataTransfer?.types.includes(IMAGE_DRAG_MIME) ||
 			e.dataTransfer?.types.includes(AUDIO_DRAG_MIME) ||
 			e.dataTransfer?.types.includes(THEME_DRAG_MIME)
@@ -257,8 +268,26 @@ import { isEditorComposing } from '$lib/editor/ime-composition-fix';
 	/>
 	<div class="novel-editor__main">
 		<EditorToolbar {editor} {saving} {onSave} />
-		<SceneScrollHost mode="contained" class="canvas">
-			<div class="novel-editor__mount" bind:this={editorEl}></div>
-		</SceneScrollHost>
+		<div class="novel-editor__canvas-wrap">
+			<SceneScrollHost mode="contained" class="canvas">
+				<div class="novel-editor__mount" bind:this={editorEl}></div>
+			</SceneScrollHost>
+		</div>
 	</div>
 </div>
+
+<style>
+	.novel-editor__canvas-wrap {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.novel-editor__canvas-wrap :global(.scene-scroll-host.canvas) {
+		flex: 1;
+		min-height: 0;
+	}
+</style>

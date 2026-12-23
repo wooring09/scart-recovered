@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Editor } from '@tiptap/core';
-	import { openColorPicker, preserveScrollWhile } from '$lib/editor/color-input';
+	import { colorInputHandlers, runEditorCommand, preserveScrollWhile } from '$lib/editor/color-input';
 	import { FONT_SIZE_PRESETS } from '$lib/editor/extensions/font-size';
 	import {
 		FONT_PRESETS,
@@ -189,11 +189,9 @@
 			<input
 				type="color"
 				value={editor.getAttributes('textStyle').color ?? '#111827'}
-				onmousedown={openColorPicker}
-				oninput={(e) =>
-					runPreservingScroll(() =>
-						editor.chain().setColor((e.currentTarget as HTMLInputElement).value).run()
-					)}
+				{...colorInputHandlers((value, skipHistory) =>
+					runEditorCommand(editor!, skipHistory, (chain) => chain.setColor(value))
+				)}
 			/>
 		</label>
 		<div class="highlight-control">
@@ -202,11 +200,10 @@
 				<input
 					type="color"
 					value={editor.getAttributes('highlight').color ?? '#fff59d'}
-					onmousedown={openColorPicker}
-					oninput={(e) =>
-						runPreservingScroll(() =>
-							editor.chain().setHighlight({ color: (e.currentTarget as HTMLInputElement).value }).run()
-						)}
+					{...colorInputHandlers((value, skipHistory) =>
+						runEditorCommand(editor!, skipHistory, (chain) =>
+							chain.setHighlight({ color: value })
+						))}
 				/>
 			</label>
 			<button
@@ -214,7 +211,8 @@
 				class="highlight-clear"
 				title="텍스트 배경 없음"
 				onclick={() =>
-					runPreservingScroll(() => editor.chain().focus().unsetHighlight().run())}
+					runPreservingScroll(() => editor.chain().focus().unsetHighlight().run())
+				}
 			>
 				<span class="swatch-transparent" aria-hidden="true"></span>
 			</button>
@@ -286,10 +284,12 @@
 				</select>
 			</label>
 		{/if}
-		<button type="button" class="tool save" disabled={saving} onclick={onSave}>
-			<span class="material-symbols-outlined">save</span>
-			{saving ? '저장 중…' : '저장'}
-		</button>
+		<div class="toolbar__end">
+			<button type="button" class="tool save" disabled={saving} onclick={onSave}>
+				<span class="material-symbols-outlined">save</span>
+				{saving ? '저장 중…' : '저장'}
+			</button>
+		</div>
 	</div>
 {/if}
 
@@ -309,12 +309,20 @@
 		z-index: 2;
 	}
 
-	.tool.save {
+	.toolbar__end {
 		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.tool.save {
+		margin-left: 0;
 		padding: 0.45rem 0.8rem;
 		background: rgba(150, 89, 255, 0.08);
 		color: var(--symbol-color);
 	}
+
 
 	.tool.save:hover:not(:disabled) {
 		background: rgba(150, 89, 255, 0.14);

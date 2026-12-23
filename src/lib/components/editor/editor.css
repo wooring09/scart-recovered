@@ -542,13 +542,15 @@
 @media (max-width: 900px) {
 	.novel-editor {
 		flex-direction: column;
+		min-height: 0;
+		overflow: hidden;
 	}
 
 	.novel-editor :global(.sidebar) {
 		width: 100% !important;
-		height: auto;
-		flex-shrink: 0;
-		max-height: 40vh;
+		height: auto !important;
+		flex: 0 0 auto;
+		max-height: min(40vh, 280px);
 		border-right: none;
 		border-bottom: 1px solid var(--border-color);
 	}
@@ -557,5 +559,23 @@
 		flex: 1 1 0;
 		min-height: 0;
 		min-width: 0;
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
 	}
+
+	.novel-editor__main :global(.scene-scroll-host.canvas) {
+		flex: 1 1 0;
+		min-height: 0;
+	}
+}
+
+:global(body.scart-sidebar-dragging) .novel-editor :global(.sidebar__media),
+:global(body.scart-sidebar-dragging) .novel-editor :global(.panel--embedded) {
+	overflow: hidden !important;
+}
+
+:global(body.scart-sidebar-dragging) .novel-editor :global(.tile),
+:global(body.scart-sidebar-dragging) .novel-editor :global(.audio-tile) {
+	opacity: 0.72;
 }

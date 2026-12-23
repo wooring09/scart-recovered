@@ -140,11 +140,6 @@
 		color: var(--text-muted);
 	}
 
-	.input {
-		box-sizing: border-box;
-		max-width: 100%;
-	}
-
 	.chip-row {
 		display: flex;
 		flex-wrap: wrap;
@@ -163,7 +158,7 @@
 		transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 	}
 
-	.chip:hover {
+	.chip:hover:not(:disabled) {
 		border-color: var(--symbol-color);
 		color: var(--text-primary);
 	}
@@ -172,12 +167,6 @@
 		border-color: var(--symbol-color);
 		background: rgba(150, 89, 255, 0.1);
 		color: var(--symbol-color);
-	}
-
-	.normal-btn {
-		width: 100%;
-		box-sizing: border-box;
-		margin-top: 0.25rem;
 	}
 
 	.delete-btn {
@@ -218,10 +207,5 @@
 		width: 100%;
 		aspect-ratio: 2 / 3;
 		object-fit: cover;
-	}
-
-	.danger {
-		color: var(--error);
-		border-color: var(--error);
 	}
 </style>

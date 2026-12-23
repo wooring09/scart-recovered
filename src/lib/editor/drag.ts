@@ -5,6 +5,15 @@ import { DEFAULT_PAGE_BG, type PageBackground } from './types';
 import { AUDIO_DRAG_MIME, IMAGE_DRAG_MIME, THEME_DRAG_MIME } from './types';
 import { applyThemeSnapshotAtPos } from './theme-snapshot';
 import type { EditorThemeDTO } from '$lib/server/model/theme';
+import {
+	isAudioFile,
+	isImageFile,
+	notifyMediaUploaded,
+	pickMediaFile,
+	uploadAudioFile,
+	uploadImageFile
+} from './media-upload';
+import { newToast } from '$lib/stores/toast';
 
 export type DraggedImage = {
 	imageId: string;
@@ -18,18 +27,44 @@ export type DraggedAudio = {
 	autoPlay?: boolean;
 };
 
-export function setImageDragData(event: DragEvent, image: DraggedImage) {
+export function setImageDragData(event: DragEvent, image: DraggedImage, sourceEl?: HTMLElement | null) {
 	if (!event.dataTransfer) return;
+	event.stopPropagation();
 	event.dataTransfer.clearData();
 	event.dataTransfer.setData(IMAGE_DRAG_MIME, JSON.stringify(image));
 	event.dataTransfer.effectAllowed = 'copy';
+
+	const el =
+		sourceEl ??
+		(event.currentTarget instanceof HTMLElement ? event.currentTarget : null);
+	if (el) {
+		const rect = el.getBoundingClientRect();
+		event.dataTransfer.setDragImage(el, rect.width / 2, rect.height / 2);
+	}
+
+	document.body.classList.add('scart-sidebar-dragging');
 }
 
-export function setAudioDragData(event: DragEvent, audio: DraggedAudio) {
+export function setAudioDragData(event: DragEvent, audio: DraggedAudio, sourceEl?: HTMLElement | null) {
 	if (!event.dataTransfer) return;
+	event.stopPropagation();
 	event.dataTransfer.clearData();
 	event.dataTransfer.setData(AUDIO_DRAG_MIME, JSON.stringify(audio));
 	event.dataTransfer.effectAllowed = 'copy';
+
+	const el =
+		sourceEl ??
+		(event.currentTarget instanceof HTMLElement ? event.currentTarget : null);
+	if (el) {
+		const rect = el.getBoundingClientRect();
+		event.dataTransfer.setDragImage(el, rect.width / 2, rect.height / 2);
+	}
+
+	document.body.classList.add('scart-sidebar-dragging');
+}
+
+export function clearSidebarDragState() {
+	document.body.classList.remove('scart-sidebar-dragging');
 }
 
 export function readImageDragData(event: DragEvent): DraggedImage | null {
@@ -63,9 +98,11 @@ function dropTargetElement(event: DragEvent): HTMLElement | null {
 
 export function setThemeDragData(event: DragEvent, theme: Pick<EditorThemeDTO, 'themeId' | 'name'>) {
 	if (!event.dataTransfer) return;
+	event.stopPropagation();
 	event.dataTransfer.clearData();
 	event.dataTransfer.setData(THEME_DRAG_MIME, JSON.stringify(theme));
 	event.dataTransfer.effectAllowed = 'copy';
+	document.body.classList.add('scart-sidebar-dragging');
 }
 
 export function readThemeDragData(event: DragEvent): Pick<EditorThemeDTO, 'themeId' | 'name'> | null {
@@ -152,6 +189,144 @@ export function setSceneBgmAtPos(
 	return false;
 }
 
+function insertImageAtPos(
+	editor: Editor,
+	view: EditorView,
+	pos: number,
+	image: DraggedImage,
+	event?: DragEvent | null
+): boolean {
+	if (event && shouldSetSceneBackground(event)) {
+		if (setScenePageBackgroundAtPos(view, pos, image.imageId)) {
+			return true;
+		}
+	}
+
+	editor
+		.chain()
+		.insertContentAt(pos, {
+			type: 'image',
+			attrs: { src: image.src, imageId: image.imageId }
+		})
+		.run();
+
+	return true;
+}
+
+function insertAudioAtPos(
+	editor: Editor,
+	view: EditorView,
+	pos: number,
+	audio: DraggedAudio,
+	event?: DragEvent | null
+): boolean {
+	if (event && shouldSetSceneBackground(event)) {
+		if (setSceneBgmAtPos(view, pos, sceneBgmFromDrag(audio))) {
+			return true;
+		}
+	}
+
+	editor
+		.chain()
+		.insertContentAt(pos, {
+			type: 'audio',
+			attrs: {
+				src: audio.src,
+				audioId: audio.audioId,
+				name: audio.name ?? null,
+				loop: true,
+				volume: 0.6,
+				autoPlay: audio.autoPlay ?? true
+			}
+		})
+		.run();
+
+	return true;
+}
+
+export async function insertUploadedMediaFile(
+	editor: Editor,
+	view: EditorView,
+	file: File,
+	pos: number,
+	event?: DragEvent | null
+): Promise<boolean> {
+	if (isImageFile(file)) {
+		const uploaded = await uploadImageFile(file);
+		if (!uploaded) {
+			newToast('error', '이미지 업로드에 실패했습니다.');
+			return true;
+		}
+		notifyMediaUploaded('image', uploaded);
+		insertImageAtPos(editor, view, pos, uploaded, event);
+		newToast('success', '이미지가 업로드되어 삽입되었습니다.');
+		return true;
+	}
+
+	if (isAudioFile(file)) {
+		const uploaded = await uploadAudioFile(file);
+		if (!uploaded) {
+			newToast('error', '오디오 업로드에 실패했습니다.');
+			return true;
+		}
+		notifyMediaUploaded('audio', uploaded);
+		insertAudioAtPos(
+			editor,
+			view,
+			pos,
+			{
+				audioId: uploaded.audioId,
+				src: uploaded.src,
+				name: uploaded.name
+			},
+			event
+		);
+		newToast('success', '음악이 업로드되어 삽입되었습니다.');
+		return true;
+	}
+
+	return false;
+}
+
+async function handleExternalFileDrop(
+	editor: Editor,
+	view: EditorView,
+	event: DragEvent,
+	moved: boolean
+): Promise<boolean> {
+	if (moved) return false;
+	const file = pickMediaFile(event.dataTransfer?.files ?? null);
+	if (!file) return false;
+
+	event.preventDefault();
+	event.stopPropagation();
+
+	const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+	const pos = coords?.pos ?? editor.state.selection.from;
+	await insertUploadedMediaFile(editor, view, file, pos, event);
+	return true;
+}
+
+export function handleEditorPasteMedia(
+	editor: Editor,
+	view: EditorView,
+	event: ClipboardEvent
+): boolean {
+	const files = event.clipboardData?.files?.length
+		? [...event.clipboardData.files]
+		: ([...(event.clipboardData?.items ?? [])]
+				.map((item) => (item.kind === 'file' ? item.getAsFile() : null))
+				.filter((file): file is File => file !== null) as File[]);
+
+	const file = pickMediaFile(files);
+	if (!file) return false;
+
+	event.preventDefault();
+	const pos = editor.state.selection.from;
+	void insertUploadedMediaFile(editor, view, file, pos);
+	return true;
+}
+
 export function handleEditorImageDrop(
 	editor: Editor,
 	view: EditorView,
@@ -160,6 +335,12 @@ export function handleEditorImageDrop(
 	themeResolver?: (themeId: string) => EditorThemeDTO | undefined
 ): boolean {
 	if (moved) return false;
+
+	const externalFiles = event.dataTransfer?.files;
+	if (externalFiles?.length && !readThemeDragData(event) && !readAudioDragData(event) && !readImageDragData(event)) {
+		void handleExternalFileDrop(editor, view, event, moved);
+		return true;
+	}
 
 	const themeDrag = readThemeDragData(event);
 	if (themeDrag) {
@@ -179,28 +360,16 @@ export function handleEditorImageDrop(
 		event.preventDefault();
 		event.stopPropagation();
 		const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+		const pos = coords?.pos ?? editor.state.selection.from;
 
-		if (shouldSetSceneBackground(event)) {
-			if (coords && setSceneBgmAtPos(view, coords.pos, sceneBgmFromDrag(audio))) {
+		if (coords && shouldSetSceneBackground(event)) {
+			if (setSceneBgmAtPos(view, coords.pos, sceneBgmFromDrag(audio))) {
 				return true;
 			}
 		}
 
 		if (!coords) return true;
-		editor
-			.chain()
-			.insertContentAt(coords.pos, {
-				type: 'audio',
-				attrs: {
-					src: audio.src,
-					audioId: audio.audioId,
-					name: audio.name ?? null,
-					loop: true,
-					volume: 0.6,
-					autoPlay: audio.autoPlay ?? true
-				}
-			})
-			.run();
+		insertAudioAtPos(editor, view, pos, audio, event);
 		return true;
 	}
 
@@ -211,22 +380,9 @@ export function handleEditorImageDrop(
 	event.stopPropagation();
 
 	const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
-
-	if (shouldSetSceneBackground(event)) {
-		if (coords && setScenePageBackgroundAtPos(view, coords.pos, image.imageId)) {
-			return true;
-		}
-	}
-
+	const pos = coords?.pos ?? editor.state.selection.from;
 	if (!coords) return true;
 
-	editor
-		.chain()
-		.insertContentAt(coords.pos, {
-			type: 'image',
-			attrs: { src: image.src, imageId: image.imageId }
-		})
-		.run();
-
+	insertImageAtPos(editor, view, pos, image, event);
 	return true;
 }

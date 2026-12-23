@@ -7,18 +7,29 @@ runConfig:
   # cpu: 1
   # memoryMiB: 512
 
-# Environment variables and secrets.
-# env:
-  # Configure environment variables.
-  # See https://firebase.google.com/docs/app-hosting/configure#user-defined-environment
-  # - variable: MESSAGE
-  #   value: Hello world!
-  #   availability:
-  #     - BUILD
-  #     - RUNTIME
+# adapter-node: reverse proxy 뒤에서 요청 URL을 맞춰 SvelteKit CSRF(403) 방지
+# https://svelte.dev/docs/kit/adapter-node#Environment-variables-ORIGIN-PROTOCOL_HEADER-HOST_HEADER-and-PORT_HEADER
+env:
+  - variable: PROTOCOL_HEADER
+    value: x-forwarded-proto
+    availability:
+      - RUNTIME
+  - variable: HOST_HEADER
+    value: x-forwarded-host
+    availability:
+      - RUNTIME
+  - variable: BODY_SIZE_LIMIT
+    value: 15M
+    availability:
+      - RUNTIME
 
-  # Grant access to secrets in Cloud Secret Manager.
-  # You can create secrets with the CLI command `firebase apphosting:secrets:set <secretName>`.
-  # See https://firebase.google.com/docs/app-hosting/configure#secret-parameters
-  # - variable: MY_SECRET
-  #   secret: mySecretRef
+  # 로컬 .env와 동일 — Secret Manager에 등록 후 grant 필요:
+  #   firebase apphosting:secrets:set FIREBASE_SERVICE_ACCOUNT
+  # - variable: FIREBASE_SERVICE_ACCOUNT
+  #   secret: FIREBASE_SERVICE_ACCOUNT
+  #   availability:
+  #     - RUNTIME
+  # - variable: FIREBASE_STORAGE_BUCKET
+  #   value: YOUR_PROJECT_ID.firebasestorage.app
+  #   availability:
+  #     - RUNTIME
