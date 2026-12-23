@@ -1,0 +1,40 @@
+.text-title {
+	color: var(--text-primary);
+	font-size: 2rem;
+	line-height: 1.5;
+	font-weight: 1000;
+}
+
+.text-primary {
+	color: var(--text-primary);
+	font-size: 1.5rem;
+	line-height: 1.5;
+	font-weight: 500;
+}
+
+.text-secondary {
+	color: var(--text-secondary);
+	font-size: 1rem;
+	line-height: 1.5;
+	font-weight: 400;
+}
+
+.text-muted {
+	color: var(--text-muted);
+	font-size: 0.875rem;
+	line-height: 1.5;
+	font-weight: 300;
+}
+
+.text-accent {
+	color: var(--symbol-color);
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+.symbol-color {
+	color: var(--symbol-color);
+	fill: currentColor;
+	stroke: currentColor;
+}

@@ -1,0 +1,13 @@
+.symbol-gradient,
+.gradient-bg {
+	background-image: var(--symbol-gradient);
+	color: #ffffff;
+}
+
+.symbol-box-shadow {
+	box-shadow: var(--symbol-shadow);
+}
+
+.glass-effect {
+	backdrop-filter: blur(12px);
+}

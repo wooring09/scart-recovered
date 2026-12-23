@@ -1,0 +1,125 @@
+@use 'variables' as *;
+
+%button-base {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	padding: 1rem;
+	border: 0 solid transparent;
+	border-radius: $radius-md;
+	font-weight: 600;
+	line-height: 1;
+	cursor: pointer;
+	user-select: none;
+	transition: $transition-fast;
+	text-decoration: none;
+}
+
+.button-base,
+.symbol-btn,
+.normal-btn,
+.small-dark-btn {
+	@extend %button-base;
+}
+
+.invisible-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	user-select: none;
+	background-color: transparent;
+	border: transparent;
+	color: var(--text-secondary);
+
+	&:hover {
+		color: var(--text-muted);
+	}
+}
+
+.a-remove {
+	all: unset;
+	display: inline;
+	cursor: pointer;
+	text-decoration: none;
+	color: inherit;
+}
+
+.symbol-btn {
+	background-image: var(--symbol-gradient);
+	color: #ffffff;
+	box-shadow: var(--btn-shadow);
+
+	&:hover {
+		transform: translateY(-1px);
+		opacity: 0.95;
+	}
+
+	&:active {
+		transform: translateY(0);
+		opacity: 0.92;
+		box-shadow: 0 4px 10px rgba(124, 58, 237, 0.25);
+	}
+
+	&:focus-visible {
+		outline: 2px solid rgba(167, 139, 250, 0.9);
+		outline-offset: 2px;
+	}
+
+	&.ghost {
+		background: transparent;
+		color: var(--symbol-color);
+		border-color: rgba(124, 58, 237, 0.35);
+
+		&:hover {
+			background: rgba(124, 58, 237, 0.08);
+		}
+	}
+}
+
+.normal-btn {
+	background-color: var(--bg-secondary);
+	color: var(--text-primary);
+	border-color: var(--border-color);
+	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+
+	&:hover {
+		background-color: var(--bg-tertiary);
+	}
+
+	&:active {
+		transform: translateY(1px);
+		box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--border-color);
+		outline-offset: 2px;
+	}
+}
+
+.small-dark-btn {
+	background-color: rgba(0, 0, 0, 0.55);
+	color: rgba(255, 255, 255, 0.95);
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	border-radius: 8px;
+	padding: 0.1rem;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+	backdrop-filter: blur(4px);
+	width: 25px;
+	height: 25px;
+
+	&:hover {
+		background-color: rgba(0, 0, 0, 0.65);
+	}
+
+	&:active {
+		transform: translateY(1px);
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+	}
+
+	&:focus-visible {
+		outline: 2px solid rgba(255, 255, 255, 0.25);
+		outline-offset: 2px;
+	}
+}
